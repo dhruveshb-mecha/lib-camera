@@ -509,8 +509,6 @@ gst_libcamera_src_open(GstLibcameraSrc *self)
 		return false;
 	}
 
-	self->state->controls_.setCamera(cam);
-
 	cam->requestCompleted.connect(self->state, &GstLibcameraSrcState::requestCompleted);
 
 	/* No need to lock here, we didn't start our threads yet. */
@@ -625,6 +623,14 @@ gst_libcamera_src_negotiate(GstLibcameraSrc *self)
 				  ("Camera::configure() failed with error code %i", ret));
 		return false;
 	}
+
+	/*
+	 * The camera controls depend on the configuration. For instance, the
+	 * rkisp1 pipeline only exposes ScalerCrop when the dewarper is used,
+	 * which is decided in configure(). Validate the controls set through
+	 * properties against the controls available after configuration.
+	 */
+	state->controls_.setCamera(state->cam_);
 
 	/* Check frame duration bounds within controls::FrameDurationLimits */
 	gst_libcamera_clamp_and_set_frameduration(state->initControls_,
