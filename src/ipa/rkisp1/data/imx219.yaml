@@ -112,4 +112,8 @@ algorithms:
                1326, 1334, 1334,
              ]
   - GammaOutCorrection:
+modules:
+  - Dewarp:
+      cm: [ 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0 ]
+      coefficients: [ 0.0, 0.0, 0.0, 0.0, 0.0 ]
 ...
