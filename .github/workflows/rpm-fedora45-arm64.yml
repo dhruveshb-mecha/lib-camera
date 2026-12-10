@@ -7,6 +7,11 @@ on:
   push:
     branches: [mecha-v0.8.0]
   workflow_dispatch:
+    inputs:
+      gst_tag:
+        description: GStreamer release tag to build against (default latest gstreamer-*-fc45)
+        required: false
+        default: ''
 
 concurrency:
   group: rpm-fedora45-arm64-${{ github.event.pull_request.number || github.ref }}
@@ -16,9 +21,9 @@ permissions:
   contents: read
 
 env:
-  # Custom GStreamer RPMs (built by dhruveshb-mecha/gstreamer) to build against.
+  # Custom GStreamer RPMs are taken from the newest gstreamer-*-fc45 release
+  # published by this repository's rpm-fedora45-arm64 workflow.
   GST_REPO: dhruveshb-mecha/gstreamer
-  GST_TAG: gstreamer-1.29.2-6395d24-fc45
 
 jobs:
   rpm:
@@ -31,6 +36,7 @@ jobs:
       release: ${{ steps.info.outputs.RELEASE }}
       short: ${{ steps.info.outputs.SHORT }}
       gst_version: ${{ steps.info.outputs.GST_VERSION }}
+      gst_tag: ${{ steps.gst.outputs.tag }}
       artifact: ${{ steps.info.outputs.ARTIFACT }}
 
     steps:
@@ -46,9 +52,24 @@ jobs:
           fetch-depth: 0
 
       - name: Download GStreamer RPMs
+        id: gst
         env:
           GH_TOKEN: ${{ github.token }}
+          GST_TAG: ${{ inputs.gst_tag }}
         run: |
+          if [ -z "$GST_TAG" ]; then
+            # Releases are listed newest first; skip drafts and pre-releases.
+            GST_TAG=$(gh api "repos/$GST_REPO/releases?per_page=100" --jq \
+              '[.[] | select((.draft or .prerelease) | not)
+                    | select(.tag_name | test("^gstreamer-.*-fc45$"))][0].tag_name // empty')
+          fi
+          if [ -z "$GST_TAG" ]; then
+            echo "No gstreamer-*-fc45 release found in $GST_REPO" >&2
+            exit 1
+          fi
+          echo "Using GStreamer release $GST_TAG"
+          echo "GST_TAG=$GST_TAG" >> "$GITHUB_ENV"
+          echo "tag=$GST_TAG" >> "$GITHUB_OUTPUT"
           gh release download "$GST_TAG" -R "$GST_REPO" -D gst \
             -p 'gstreamer-[0-9]*.aarch64.rpm' \
             -p 'gstreamer-devel-*.aarch64.rpm'
@@ -100,6 +121,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: libcamera-${{ needs.rpm.outputs.version }}-${{ needs.rpm.outputs.release }}.fc45
           GST_VERSION: ${{ needs.rpm.outputs.gst_version }}
+          GST_TAG: ${{ needs.rpm.outputs.gst_tag }}
         run: |
           {
             echo "libcamera ${{ needs.rpm.outputs.version }}-${{ needs.rpm.outputs.release }} for Fedora 45 aarch64, built from $GITHUB_SHA."
