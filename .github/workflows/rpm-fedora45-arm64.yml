@@ -2,10 +2,10 @@ name: rpm-fedora45-arm64
 
 on:
   pull_request:
-    branches: [mecha-v0.8.0]
+    branches: [mecha-v0.8.0, canary]
     types: [opened, synchronize, reopened]
   push:
-    branches: [mecha-v0.8.0]
+    branches: [mecha-v0.8.0, canary]
   workflow_dispatch:
     inputs:
       gst_tag:
@@ -24,6 +24,7 @@ env:
   # Custom GStreamer RPMs are taken from the newest gstreamer-*-fc45 release
   # published by this repository's rpm-fedora45-arm64 workflow.
   GST_REPO: dhruveshb-mecha/gstreamer
+  PULP_CLI_VERSION: "0.41.1"
 
 jobs:
   rpm:
@@ -138,3 +139,79 @@ jobs:
             gh release create "$TAG" out/*.rpm -R "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
           fi
+
+  # Upload the aarch64 RPMs to the Mecha Pulp repo. Only canary and main
+  # publish; every other branch and every PR stops after the build.
+  publish:
+    name: publish (fc45)
+    needs: rpm
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/canary' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04-arm
+    environment: canary
+    env:
+      MECHA_PULP_USERNAME: ${{ secrets.MECHA_PULP_USERNAME }}
+      MECHA_PULP_PASSWORD: ${{ secrets.MECHA_PULP_PASSWORD }}
+      MECHA_PULP_API_URL: ${{ vars.MECHA_PULP_API_URL }}
+      MECHA_PULP_RPM_CHANNEL: ${{ vars.MECHA_PULP_RPM_CHANNEL }}
+
+    steps:
+      - name: Download RPMs
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.rpm.outputs.artifact }}
+          path: out
+
+      - name: Setup | Pulp CLI
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/pulp-cli"
+          "$RUNNER_TEMP/pulp-cli/bin/pip" install --quiet "pulp-cli==${PULP_CLI_VERSION}"
+          echo "$RUNNER_TEMP/pulp-cli/bin" >> "$GITHUB_PATH"
+
+      - name: Configure Pulp CLI
+        run: |
+          set -euo pipefail
+          PULP_API_URL="$(printf '%s' "${MECHA_PULP_API_URL}" | tr -d '[:space:]')"
+          PULP_API_URL="${PULP_API_URL%/}"
+          [ -n "$PULP_API_URL" ] || { echo "[ERROR] MECHA_PULP_API_URL is empty"; exit 1; }
+          [ -n "$MECHA_PULP_RPM_CHANNEL" ] || { echo "[ERROR] MECHA_PULP_RPM_CHANNEL is empty"; exit 1; }
+          pulp config create \
+            --username "$MECHA_PULP_USERNAME" \
+            --password "$MECHA_PULP_PASSWORD" \
+            --base-url "$PULP_API_URL" \
+            --overwrite
+
+      # Uploading also signs each package (repo signing service) and publishes
+      # the repo; the canary distribution follows the repo automatically.
+      - name: Publish RPMs
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          REPO="repo-rpm-fedora-45-${MECHA_PULP_RPM_CHANNEL}"
+          rpms=(out/*.aarch64.rpm)
+          [ "${#rpms[@]}" -gt 0 ] || { echo "[ERROR] no aarch64 RPMs to publish"; ls -la out; exit 1; }
+          for rpm in "${rpms[@]}"; do
+            echo "[INFO] Uploading $(basename "$rpm") to $REPO"
+            pulp rpm content upload --repository "$REPO" --file "$rpm"
+          done
+
+      - name: Verify packages are served
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          BASE="https://pkg.mecha.so/repo/rpm/fedora-45/${MECHA_PULP_RPM_CHANNEL}"
+          for _ in $(seq 1 40); do
+            PRIMARY=$(curl -fsSL "$BASE/repodata/repomd.xml" | grep -oP 'href="\Krepodata/[^"]*primary\.xml[^"]*')
+            curl -fsSL "$BASE/$PRIMARY" | { zcat 2>/dev/null || cat; } > primary.xml
+            missing=0
+            for rpm in out/*.aarch64.rpm; do
+              grep "<location href=\"[^\"]*/$(basename "$rpm")\"" primary.xml >/dev/null || missing=$((missing+1))
+            done
+            if [ "$missing" -eq 0 ]; then
+              for rpm in out/*.aarch64.rpm; do echo "[INFO] served at $BASE: $(basename "$rpm")"; done
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "[ERROR] $missing package(s) not served at $BASE after 10 minutes"
+          exit 1
