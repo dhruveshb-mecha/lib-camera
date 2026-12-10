@@ -27,6 +27,8 @@ BuildRequires:  boost-devel
 BuildRequires:  libyaml-devel
 BuildRequires:  openssl-devel
 BuildRequires:  systemd-devel
+BuildRequires:  openssl
+BuildRequires:  libevent-devel
 # Custom GStreamer installed under /opt/gstreamer
 BuildRequires:  gstreamer-devel = %{gst_version}
 
@@ -62,7 +64,7 @@ meson setup builddir \
   -Dgstreamer=enabled \
   -Dpipelines=rkisp1 \
   -Dipas=rkisp1,softisp \
-  -Dcam=disabled \
+  -Dcam=enabled \
   -Dqcam=disabled \
   -Ddocumentation=disabled \
   -Dlc-compliance=disabled \
@@ -85,6 +87,7 @@ rm -rf %{buildroot}/opt/libcamera/lib64/gstreamer-1.0
 install -d %{buildroot}%{_sysconfdir}/profile.d
 cat > %{buildroot}%{_sysconfdir}/profile.d/libcamera.sh <<'EOF'
 if [ -z "${_COMET_LIBCAMERA_SETUP_DONE:-}" ]; then
+  export PATH=/opt/libcamera/bin${PATH:+:$PATH}
   export PKG_CONFIG_PATH=/opt/libcamera/lib64/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}
   export _COMET_LIBCAMERA_SETUP_DONE=1
 fi
