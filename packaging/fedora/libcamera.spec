@@ -62,7 +62,7 @@ meson setup builddir \
   -Dgstreamer=enabled \
   -Dpipelines=rkisp1 \
   -Dipas=rkisp1,softisp \
-  -Dcam=disabled \
+  -Dcam=enabled \
   -Dqcam=disabled \
   -Ddocumentation=disabled \
   -Dlc-compliance=disabled \
