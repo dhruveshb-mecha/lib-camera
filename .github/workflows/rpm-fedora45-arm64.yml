@@ -1,0 +1,118 @@
+name: rpm-fedora45-arm64
+
+on:
+  pull_request:
+    branches: [mecha-v0.8.0]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [mecha-v0.8.0]
+  workflow_dispatch:
+
+concurrency:
+  group: rpm-fedora45-arm64-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Custom GStreamer RPMs (built by dhruveshb-mecha/gstreamer) to build against.
+  GST_REPO: dhruveshb-mecha/gstreamer
+  GST_TAG: gstreamer-1.29.2-6395d24-fc45
+
+jobs:
+  rpm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    container:
+      image: fedora:45
+    outputs:
+      version: ${{ steps.info.outputs.VERSION }}
+      release: ${{ steps.info.outputs.RELEASE }}
+      short: ${{ steps.info.outputs.SHORT }}
+      gst_version: ${{ steps.info.outputs.GST_VERSION }}
+      artifact: ${{ steps.info.outputs.ARTIFACT }}
+
+    steps:
+      - name: Install tools
+        run: dnf -y install git gh rpm-build dnf-plugins-core createrepo_c
+
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          # build the PR head commit, not the merge commit
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # full history: the RPM release number is the commit count
+          fetch-depth: 0
+
+      - name: Download GStreamer RPMs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GST_TAG" -R "$GST_REPO" -D gst \
+            -p 'gstreamer-[0-9]*.aarch64.rpm' \
+            -p 'gstreamer-devel-*.aarch64.rpm'
+          ls -l gst
+
+      - name: Build RPMs
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          packaging/fedora/build-rpm.sh gst out
+
+      - name: Package info
+        id: info
+        run: |
+          cat out/build.env >> "$GITHUB_OUTPUT"
+          . out/build.env
+          echo "ARTIFACT=libcamera-$VERSION-$SHORT-fc45-aarch64" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Built packages"
+            echo '```'
+            rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' out/*.rpm
+            echo '```'
+            echo "Built against \`$GST_TAG\` (gstreamer $GST_VERSION)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload RPMs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.info.outputs.ARTIFACT }}
+          path: out/*.rpm
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    needs: rpm
+    if: github.event_name == 'push' && github.ref == 'refs/heads/mecha-v0.8.0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download RPMs
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.rpm.outputs.artifact }}
+          path: out
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: libcamera-${{ needs.rpm.outputs.version }}-${{ needs.rpm.outputs.release }}.fc45
+          GST_VERSION: ${{ needs.rpm.outputs.gst_version }}
+        run: |
+          {
+            echo "libcamera ${{ needs.rpm.outputs.version }}-${{ needs.rpm.outputs.release }} for Fedora 45 aarch64, built from $GITHUB_SHA."
+            echo
+            echo "Requires gstreamer $GST_VERSION from [$GST_TAG](https://github.com/$GST_REPO/releases/tag/$GST_TAG)."
+            echo
+            echo '```'
+            (cd out && ls -1 *.rpm)
+            echo '```'
+          } > notes.md
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/*.rpm --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" out/*.rpm -R "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
+          fi
