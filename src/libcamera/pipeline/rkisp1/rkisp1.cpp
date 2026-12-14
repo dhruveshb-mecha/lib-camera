@@ -105,8 +105,8 @@ public:
 	bool usesDewarper_;
 	std::optional<Dw100VertexMap::DewarpParams> dewarpParams_;
 
-private:
 	void paramsComputed(unsigned int frame, unsigned int bufferId, unsigned int bytesused);
+private:
 	void setSensorControls(unsigned int frame,
 			       const ControlList &sensorControls);
 
@@ -1218,14 +1218,31 @@ int PipelineHandlerRkISP1::start(Camera *camera, const ControlList *controls)
 	nextStatsToProcess_ = 0;
 	data->frame_ = 0;
 
+	uint32_t paramBufferId = 0;
+	FrameBuffer *paramBuffer = nullptr;
+	if (!isRaw_) {
+		paramBuffer = availableParamBuffers_.front();
+		paramBufferId = paramBuffer->cookie();
+	}
+
 	ipa::rkisp1::StartResult res;
 	data->ipa_->start(controls ? *controls : ControlList{ controls::controls },
+			  paramBufferId,
 			  &res);
 	if (res.code) {
 		LOG(RkISP1, Error)
 			<< "Failed to start IPA " << camera->id();
 		return ret;
 	}
+
+	if (paramBuffer) {
+		availableParamBuffers_.pop();
+		paramsSyncHelper_.queue(nextParamsSequence_);
+		computingParamBuffers_.push({ paramBuffer, nextParamsSequence_ });
+		nextParamsSequence_++;
+		data->paramsComputed(0, paramBufferId, res.paramBufferBytesUsed);
+	}
+
 	actions += [&]() { data->ipa_->stop(); };
 	data->sensor_->setControls(&res.controls);
 	data->delayedCtrls_->reset();
