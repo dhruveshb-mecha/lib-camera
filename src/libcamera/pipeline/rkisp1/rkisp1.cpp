@@ -1348,6 +1348,12 @@ int PipelineHandlerRkISP1::queueRequestDevice(Camera *camera, Request *request)
 
 	data->ipa_->queueRequest(data->frame_, request->controls());
 	if (isRaw_) {
+		/*
+		 * Call computeParams with an empty param buffer to trigger the
+		 * setSensorControls signal.
+		 */
+		data->ipa_->computeParams(data->frame_, 0);
+
 		if (info->mainPathBuffer)
 			data->mainPath_->queueBuffer(info->mainPathBuffer);
 
