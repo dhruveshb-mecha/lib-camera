@@ -691,6 +691,12 @@ void AgcAlgorithm::queueRequest(const agc::Session &session, agc::ActiveState &s
 	if (exposureValue)
 		state.exposureValue = *exposureValue;
 	frameContext.exposureValue = state.exposureValue;
+
+	/*
+	 * Update vblank for raw mode and start controls handling where
+	 * prepare() is not called.
+	 */
+	processFrameDuration(session, frameContext);
 }
 
 /**
@@ -709,7 +715,7 @@ void AgcAlgorithm::queueRequest(const agc::Session &session, agc::ActiveState &s
  *
  * \sa Algorithm::prepare()
  */
-void AgcAlgorithm::prepare([[maybe_unused]] const agc::Session &session, agc::ActiveState &state,
+void AgcAlgorithm::prepare(const agc::Session &session, agc::ActiveState &state,
 			   agc::FrameContext &frameContext)
 {
 	uint32_t activeAutoExposure = state.automatic.exposure;
@@ -741,6 +747,8 @@ void AgcAlgorithm::prepare([[maybe_unused]] const agc::Session &session, agc::Ac
 	}
 
 	frameContext.yTarget = state.automatic.yTarget;
+
+	processFrameDuration(session, frameContext);
 }
 
 /**
@@ -771,7 +779,6 @@ void AgcAlgorithm::process(const agc::Session &session, agc::ActiveState &state,
 			   ControlList &metadata)
 {
 	if (!params) {
-		processFrameDuration(session, frameContext);
 		fillMetadata(session, frameContext, metadata);
 		return;
 	}
@@ -874,8 +881,6 @@ void AgcAlgorithm::process(const agc::Session &session, agc::ActiveState &state,
 		<< "analogue-gain: " << state.automatic.gain << ", "
 		<< "quantization-gain: " << state.automatic.quantizationGain << ", "
 		<< "digital-gain: " << state.automatic.digitalGain;
-
-	processFrameDuration(session, frameContext);
 
 	fillMetadata(session, frameContext, metadata);
 }
