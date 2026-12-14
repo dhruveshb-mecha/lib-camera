@@ -176,6 +176,21 @@ namespace {
 static constexpr unsigned int kRkISP1MinBufferCount = 4;
 
 /*
+ * The maximum number of buffers that shall be queued to the IPA and device.
+ * This ia bit higher than the min buffer count to allow for a bit of room on
+ * devices with high cpu load. The issues is that we estimate sequence numbers
+ * on queueReuest(). On resynchronization we can only resynchronize at the end
+ * of that queue. So with really many buffers queued into libcamera, this
+ * becomes very slow. On the other hand it is valid to have many buffers in the
+ * overall system (e.g. in a pipewire based setup). But these extra buffers are
+ * there to be used by other consumers (like the display) and should not all be
+ * queued into libcamera. So if the client queues more than
+ * kRkISP1MaxQueuedBufferCount buffers they will wait in the PipelineHandlerBase
+ * as PipelineHandlerRkISP1 doesn't need them.
+ */
+static constexpr unsigned int kRkISP1MaxQueuedBufferCount = 6;
+
+/*
  * This many internal buffers (params and stats) are needed for smooth operation
  * \todo In high framerate or high cpu load situations it might be necessary to
  * increase this number. \todo: This also relates to max sensor delay and must
@@ -738,7 +753,7 @@ CameraConfiguration::Status RkISP1CameraConfiguration::validate()
  */
 
 PipelineHandlerRkISP1::PipelineHandlerRkISP1(CameraManager *manager)
-	: PipelineHandler(manager), hasSelfPath_(true)
+	: PipelineHandler(manager, kRkISP1MaxQueuedBufferCount), hasSelfPath_(true)
 {
 }
 
