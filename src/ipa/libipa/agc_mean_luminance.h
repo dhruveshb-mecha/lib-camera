@@ -86,6 +86,9 @@ public:
 
 	double effectiveYTarget(double lux, double exposureCompensation) const;
 
+	uint32_t numStartupFrames_;
+	double regulationSpeed_;
+
 private:
 	double estimateInitialGain(const Traits &traits, double yTarget) const;
 	double constraintClampGain(const Params &params, double gain) const;
