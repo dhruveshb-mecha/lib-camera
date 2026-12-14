@@ -73,6 +73,8 @@ protected:
 private:
 	void updateControls(ControlInfoMap *ipaControls);
 	ControlList getSensorControls(const IPAFrameContext &context);
+	void queueRequest(IPAFrameContext &frameContext,
+			  const ControlList &controls);
 
 	std::map<unsigned int, FrameBuffer> buffers_;
 	std::map<unsigned int, MappedFrameBuffer> mappedBuffers_;
@@ -290,11 +292,17 @@ void IPARkISP1::queueRequest(const uint32_t frame, const ControlList &controls)
 	IPAFrameContext &frameContext = context_.frameContexts.alloc(frame);
 	context_.debugMetadata.enableByControl(controls);
 
+	queueRequest(frameContext, controls);
+}
+
+void IPARkISP1::queueRequest(IPAFrameContext &frameContext,
+			     const ControlList &controls)
+{
 	for (const auto &a : algorithms()) {
 		Algorithm *algo = static_cast<Algorithm *>(a.get());
 		if (algo->disabled_)
 			continue;
-		algo->queueRequest(context_, frame, frameContext, controls);
+		algo->queueRequest(context_, frameContext.frame(), frameContext, controls);
 	}
 }
 
