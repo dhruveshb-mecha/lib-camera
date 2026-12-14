@@ -25,7 +25,8 @@ int Lux::init([[maybe_unused]] IPAContext &context, const ValueNode &tuningData)
 
 void Lux::prepare(IPAContext &context, [[maybe_unused]] const uint32_t frame,
 		  IPAFrameContext &frameContext,
-		  [[maybe_unused]] RppX1Params *params)
+		  [[maybe_unused]] RppX1Params *params,
+		  [[maybe_unused]] bool initialize)
 {
 	lux_.prepare(context.activeState.lux, frameContext.lux);
 }

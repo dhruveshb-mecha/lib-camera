@@ -151,12 +151,13 @@ void Agc::queueRequest(IPAContext &context,
 	frameContext.agc.meteringMode = agc.meteringMode;
 }
 
-void Agc::prepare(IPAContext &context, const uint32_t frame,
-		  IPAFrameContext &frameContext, RppX1Params *params)
+void Agc::prepare(IPAContext &context, [[maybe_unused]] const uint32_t frame,
+		  IPAFrameContext &frameContext, RppX1Params *params,
+		  bool initialize)
 {
 	agc_.prepare(context.configuration.agc, context.activeState.agc, frameContext.agc);
 
-	if (frame > 0 && !frameContext.agc.updateMetering)
+	if (!initialize && !frameContext.agc.updateMetering)
 		return;
 
 	auto exmConfig = params->block<BlockType::ExmPre1>();

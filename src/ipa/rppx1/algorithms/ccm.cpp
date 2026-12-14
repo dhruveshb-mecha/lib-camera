@@ -40,7 +40,8 @@ void Ccm::queueRequest(IPAContext &context,
 }
 
 void Ccm::prepare(IPAContext &context, const uint32_t frame,
-		  IPAFrameContext &frameContext, RppX1Params *params)
+		  IPAFrameContext &frameContext, RppX1Params *params,
+		  [[maybe_unused]] bool initialize)
 {
 	if (frameContext.awb.autoEnabled)
 		ccmAlgo_.prepare(context.activeState.ccm, frameContext.ccm,

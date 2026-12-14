@@ -101,8 +101,9 @@ void Awb::queueRequest(IPAContext &context, const uint32_t frame,
 			      controls);
 }
 
-void Awb::prepare(IPAContext &context, const uint32_t frame,
-		  IPAFrameContext &frameContext, RppX1Params *params)
+void Awb::prepare(IPAContext &context, [[maybe_unused]] const uint32_t frame,
+		  IPAFrameContext &frameContext, RppX1Params *params,
+		  bool initialize)
 {
 	awbAlgo_.prepare(context.activeState.awb, frameContext.awb);
 
@@ -115,7 +116,7 @@ void Awb::prepare(IPAContext &context, const uint32_t frame,
 	gain->gain_green_r = GainQ(static_cast<float>(frameContext.awb.gains.g())).quantized();
 
 	/* If we have already set the AWB measurement parameters, return. */
-	if (frame > 0)
+	if (!initialize)
 		return;
 
 	auto awb = params->block<BlockType::WbMeasPost>();

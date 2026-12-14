@@ -84,7 +84,8 @@ void Ccm::setParameters(ipu3_uapi_params *params, IPAFrameContext &context)
  * \copydoc libcamera::ipa::Algorithm::prepare
  */
 void Ccm::prepare(IPAContext &context, const uint32_t frame,
-		  IPAFrameContext &frameContext, ipu3_uapi_params *params)
+		  IPAFrameContext &frameContext, ipu3_uapi_params *params,
+		  [[maybe_unused]] bool initialize)
 {
 	if (!frameContext.awb.autoEnabled) {
 		setParameters(params, frameContext);

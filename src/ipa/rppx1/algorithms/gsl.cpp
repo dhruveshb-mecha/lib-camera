@@ -119,11 +119,11 @@ int GammaSensorLinearization::init([[maybe_unused]] IPAContext &context,
 }
 
 void GammaSensorLinearization::prepare([[maybe_unused]] IPAContext &context,
-				       const uint32_t frame,
+				       [[maybe_unused]] const uint32_t frame,
 				       [[maybe_unused]] IPAFrameContext &frameContext,
-				       RppX1Params *params)
+				       RppX1Params *params, bool initialize)
 {
-	if (frame > 0)
+	if (!initialize)
 		return;
 
 	auto config = params->block<BlockType::LinPre1>();

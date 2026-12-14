@@ -44,7 +44,8 @@ int Lsc::configure(IPAContext &context,
 void Lsc::prepare([[maybe_unused]] IPAContext &context,
 		  [[maybe_unused]] const uint32_t frame,
 		  IPAFrameContext &frameContext,
-		  DebayerParams *params)
+		  DebayerParams *params,
+		  bool initialize)
 {
 	unsigned int ct = frameContext.awb.colourTemperature;
 	constexpr unsigned int minTemperatureChange = 100;
@@ -61,7 +62,7 @@ void Lsc::prepare([[maybe_unused]] IPAContext &context,
 		return;
 	}
 
-	if (utils::abs_diff(ct, lastAppliedCt_) < minTemperatureChange)
+	if (!initialize && utils::abs_diff(ct, lastAppliedCt_) < minTemperatureChange)
 		return;
 
 	const auto &set = lscAlgo_.interpolateComponents(ct);

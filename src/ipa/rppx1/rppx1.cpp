@@ -226,9 +226,10 @@ void IPARppX1::computeParams(const uint32_t frame, const uint32_t bufferId)
 	IPAFrameContext *frameContext = context_.frameContexts.getOrInitContext(frame);
 
 	RppX1Params params(mappedBuffers_.at(bufferId).planes()[0]);
+	bool initialize = (frame == 0);
 
 	for (const auto &algo : algorithms())
-		algo->prepare(context_, frame, *frameContext, &params);
+		algo->prepare(context_, frame, *frameContext, &params, initialize);
 
 	paramsComputed.emit(frame, params.bytesused());
 }

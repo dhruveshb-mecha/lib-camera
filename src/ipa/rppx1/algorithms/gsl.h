@@ -21,7 +21,8 @@ public:
 	int init(IPAContext &context, const ValueNode &tuningData) override;
 	void prepare(IPAContext &context, const uint32_t frame,
 		     IPAFrameContext &frameContext,
-		     RppX1Params *params) override;
+		     RppX1Params *params,
+		     bool initialize) override;
 
 private:
 	std::vector<uint8_t> gammaDx_;

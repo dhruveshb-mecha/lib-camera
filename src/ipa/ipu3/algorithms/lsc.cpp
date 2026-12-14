@@ -148,12 +148,13 @@ static unsigned int quantize(unsigned int value, unsigned int step)
  * \copydoc libcamera::ipa::Algorithm::prepare
  */
 void Lsc::prepare([[maybe_unused]] IPAContext &context, [[maybe_unused]] const uint32_t frame,
-		  IPAFrameContext &frameContext, ipu3_uapi_params *params)
+		  IPAFrameContext &frameContext, ipu3_uapi_params *params,
+		  [[maybe_unused]] bool initialize)
 {
 	uint32_t ct = frameContext.awb.colourTemperature;
 	unsigned int quantizedCt = quantize(ct, kColourTemperatureQuantization);
 
-	if (!frameContext.lsc.update) {
+	if (!frameContext.lsc.update && !initialize) {
 		if (!frameContext.lsc.enabled)
 			return;
 

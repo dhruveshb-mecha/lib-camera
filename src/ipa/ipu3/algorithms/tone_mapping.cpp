@@ -70,6 +70,7 @@ void ToneMapping::queueRequest(IPAContext &context, const uint32_t frame,
  * \param[in] frame The frame context sequence number
  * \param[in] frameContext The FrameContext for this frame
  * \param[out] params The IPU3 parameters
+ * \param[in] initialize True if the ISP module should be reinitialized
  *
  * Populate the IPU3 parameter structure with our tone mapping look up table and
  * enable the gamma control module in the processing blocks.
@@ -77,7 +78,8 @@ void ToneMapping::queueRequest(IPAContext &context, const uint32_t frame,
 void ToneMapping::prepare([[maybe_unused]] IPAContext &context,
 			  [[maybe_unused]] const uint32_t frame,
 			  IPAFrameContext &frameContext,
-			  ipu3_uapi_params *params)
+			  ipu3_uapi_params *params,
+			  [[maybe_unused]] bool initialize)
 {
 	if (!frameContext.gamma.update)
 		return;

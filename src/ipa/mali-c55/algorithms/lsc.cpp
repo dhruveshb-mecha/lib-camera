@@ -182,7 +182,7 @@ std::tuple<uint8_t, uint8_t> Lsc::findBankAndAlpha(uint32_t ct) const
 
 void Lsc::prepare([[maybe_unused]] IPAContext &context, [[maybe_unused]] const uint32_t frame,
 		  IPAFrameContext &frameContext,
-		  MaliC55Params *params)
+		  MaliC55Params *params, bool initialize)
 {
 	/*
 	 * For each frame we assess the colour temperature of the **last** frame
@@ -207,7 +207,7 @@ void Lsc::prepare([[maybe_unused]] IPAContext &context, [[maybe_unused]] const u
 
 	fillSelectionParamsBlock(params, bank, alpha);
 
-	if (frame > 0)
+	if (!initialize)
 		return;
 
 	/*

@@ -210,7 +210,8 @@ void LensShadingCorrection::queueRequest(IPAContext &context,
 void LensShadingCorrection::prepare([[maybe_unused]] IPAContext &context,
 				    [[maybe_unused]] const uint32_t frame,
 				    IPAFrameContext &frameContext,
-				    RppX1Params *params)
+				    RppX1Params *params,
+				    [[maybe_unused]] bool initialize)
 {
 	uint32_t ct = frameContext.awb.colourTemperature;
 	unsigned int quantizedCt = quantize(ct, kColourTemperatureQuantization);

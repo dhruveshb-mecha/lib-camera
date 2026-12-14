@@ -65,9 +65,10 @@ void RGBGamma::queueRequest(IPAContext &context, const uint32_t frame,
 void RGBGamma::prepare([[maybe_unused]] IPAContext &context,
 		       [[maybe_unused]] const uint32_t frame,
 		       IPAFrameContext &frameContext,
-		       MaliC55Params *params)
+		       MaliC55Params *params,
+		       bool initialize)
 {
-	if (!frameContext.gamma.update)
+	if (!initialize && !frameContext.gamma.update)
 		return;
 
 	auto frConfig = params->block<MaliC55Blocks::GammaFr>();

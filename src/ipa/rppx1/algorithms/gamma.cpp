@@ -43,9 +43,9 @@ void Gamma::queueRequest(IPAContext &context, const uint32_t frame,
 void Gamma::prepare([[maybe_unused]] IPAContext &context,
 		    [[maybe_unused]] const uint32_t frame,
 		    IPAFrameContext &frameContext,
-		    RppX1Params *params)
+		    RppX1Params *params, bool initialize)
 {
-	if (!frameContext.gamma.update)
+	if (!initialize && !frameContext.gamma.update)
 		return;
 
 	auto config = params->block<BlockType::GaHv>();

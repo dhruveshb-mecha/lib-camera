@@ -292,7 +292,8 @@ constexpr uint16_t Awb::gainValue(double gain)
  */
 void Awb::prepare(IPAContext &context, [[maybe_unused]] const uint32_t frame,
 		  IPAFrameContext &frameContext,
-		  [[maybe_unused]] ipu3_uapi_params *params)
+		  [[maybe_unused]] ipu3_uapi_params *params,
+		  [[maybe_unused]] bool initialize)
 {
 	awbAlgo_.prepare(context.activeState.awb, frameContext.awb);
 

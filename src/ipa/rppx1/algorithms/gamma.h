@@ -27,7 +27,8 @@ public:
 			  const ControlList &controls) override;
 	void prepare(IPAContext &context, const uint32_t frame,
 		     IPAFrameContext &frameContext,
-		     RppX1Params *params) override;
+		     RppX1Params *params,
+		     bool initialize) override;
 	void process(IPAContext &context, const uint32_t frame,
 		     IPAFrameContext &frameContext,
 		     const RppX1Stats *stats,
