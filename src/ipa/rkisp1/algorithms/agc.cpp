@@ -137,11 +137,20 @@ int Agc::init(IPAContext &context, const ValueNode &tuningData)
 {
 	int ret;
 
-	ret = agc_.init(tuningData, context.camHelper.get(), {
-		.sensorInfo = context.sensorInfo,
-		.sensorControls = context.sensorControls,
-		.ctrlMap = context.ctrlMap,
-	});
+	ret = agc_.init(tuningData, context.camHelper.get(),
+			{ .sensorInfo = context.sensorInfo,
+			  .sensorControls = context.sensorControls,
+			  .ctrlMap = context.ctrlMap,
+			  /*
+			   * rkisp1 is well synchronized, which means the
+			   * regulation can safely be ran more quickly than the
+			   * default 0.2 modifier. With typical sensor delays, the
+			   * results based on the stats for frame 0 are active
+			   * on frame 5. Setting the startup frames to 7 leaves
+			   * room for two additional lost frames.
+			   */
+			  .numStartupFrames = 7,
+			  .regulationSpeed = 0.6 });
 	if (ret)
 		return ret;
 
