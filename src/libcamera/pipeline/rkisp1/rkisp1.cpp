@@ -241,7 +241,7 @@ private:
 	void frameStart(uint32_t sequence);
 
 	void queueInternalBuffers();
-	void computeParamBuffers(uint32_t maxSequence);
+	void computeParamBuffers(uint32_t minSequence, uint32_t maxSequence);
 
 	int allocateBuffers(Camera *camera);
 	int freeBuffers(Camera *camera);
@@ -387,6 +387,11 @@ void RkISP1CameraData::paramsComputed(unsigned int frame, unsigned int bufferId,
 	LOG(RkISP1Schedule, Debug) << "Queue params for " << frame << " " << buffer;
 
 	buffer->_d()->metadata().planes()[0].bytesused = bytesused;
+
+	if (bytesused == 0) {
+		pipe->paramQueue_->prepareBufferFailed();
+		return;
+	}
 
 	int ret = pipe->paramQueue_->prepareBufferDone();
 	if (ret < 0)
@@ -1364,7 +1369,7 @@ void PipelineHandlerRkISP1::queueInternalBuffers()
 	}
 }
 
-void PipelineHandlerRkISP1::computeParamBuffers(uint32_t maxSequence)
+void PipelineHandlerRkISP1::computeParamBuffers(uint32_t minSequence, uint32_t maxSequence)
 {
 	RkISP1CameraData *data = cameraData(activeCamera_);
 	if (isRaw_) {
@@ -1376,8 +1381,7 @@ void PipelineHandlerRkISP1::computeParamBuffers(uint32_t maxSequence)
 		return;
 	}
 
-	uint32_t paramsSequence = paramQueue_->nextSequence();
-
+	uint32_t paramsSequence = std::max(minSequence, paramQueue_->nextSequence());
 	while (paramsSequence <= maxSequence) {
 		if (paramQueue_->empty(BufferQueue::State::Idle)) {
 			LOG(RkISP1Schedule, Warning)
@@ -1440,7 +1444,7 @@ int PipelineHandlerRkISP1::queueRequestDevice(Camera *camera, Request *request)
 
 	/* Kickstart computation of parameters. */
 	if (info.sequence < kRkISP1InternalBufferCount)
-		computeParamBuffers(info.sequence);
+		computeParamBuffers(0, info.sequence);
 
 	return 0;
 }
@@ -1599,7 +1603,7 @@ void PipelineHandlerRkISP1::frameStart(uint32_t sequence)
 	uint32_t sequenceToApply = sequence + data->delayedCtrls_->maxDelay();
 	data->delayedCtrls_->applyControls(sequenceToApply);
 
-	computeParamBuffers(sequenceToApply + 1);
+	computeParamBuffers(sequence + 1, sequenceToApply + 1);
 }
 
 bool PipelineHandlerRkISP1::match(DeviceEnumerator *enumerator)
