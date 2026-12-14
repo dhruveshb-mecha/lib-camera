@@ -174,8 +174,9 @@ bool DelayedControls::push(uint32_t sequence, const ControlList &controls)
 {
 	if (sequence < queueCount_) {
 		LOG(DelayedControls, Warning)
-			<< "Double push for sequence " << sequence
-			<< " current queue index: " << queueCount_;
+			<< "Ignored double push for sequence " << sequence
+			<< ". Current queue index: " << queueCount_;
+		return true;
 	}
 
 	while (sequence > queueCount_) {
