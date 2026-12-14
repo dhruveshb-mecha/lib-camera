@@ -223,12 +223,12 @@ void IPARppX1::queueRequest(IPAFrameContext &frameContext,
 
 void IPARppX1::computeParams(const uint32_t frame, const uint32_t bufferId)
 {
-	IPAFrameContext &frameContext = context_.frameContexts.getOrInitContext(frame);
+	IPAFrameContext *frameContext = context_.frameContexts.getOrInitContext(frame);
 
 	RppX1Params params(mappedBuffers_.at(bufferId).planes()[0]);
 
 	for (const auto &algo : algorithms())
-		algo->prepare(context_, frame, frameContext, &params);
+		algo->prepare(context_, frame, *frameContext, &params);
 
 	paramsComputed.emit(frame, params.bytesused());
 }
@@ -240,15 +240,16 @@ void IPARppX1::processStats(const uint32_t frame, const uint32_t bufferId,
 	if (!stats)
 		return;
 
-	IPAFrameContext &frameContext = context_.frameContexts.getOrInitContext(frame);
+	IPAFrameContext *frameContext = context_.frameContexts.getOrInitContext(frame);
 	ControlList metadata(controls::controls);
+	ASSERT(frameContext);
 
-	std::tie(frameContext.sensor.exposure, frameContext.sensor.gain) =
+	std::tie(frameContext->sensor.exposure, frameContext->sensor.gain) =
 		agc::extractControls(sensorControls, context_.camHelper.get());
 
 	for (auto const &a : algorithms()) {
 		Algorithm *algo = static_cast<Algorithm *>(a.get());
-		algo->process(context_, frame, frameContext, &stats, metadata);
+		algo->process(context_, frame, *frameContext, &stats, metadata);
 	}
 
 	setControls(frame);
@@ -266,17 +267,18 @@ void IPARppX1::updateControls(ControlInfoMap *ipaControls)
 
 void IPARppX1::setControls(unsigned int frame)
 {
-	IPAFrameContext &frameContext = context_.frameContexts.getOrInitContext(frame);
+	IPAFrameContext *frameContext = context_.frameContexts.getOrInitContext(frame);
+	ASSERT(frameContext);
 
-	uint32_t exposure = frameContext.agc.exposure;
-	uint32_t vblank = frameContext.agc.vblank;
+	uint32_t exposure = frameContext->agc.exposure;
+	uint32_t vblank = frameContext->agc.vblank;
 
 	LOG(IPARppX1, Debug)
 		<< "Set controls for frame " << frame << ": exposure " << exposure
-		<< ", gain " << frameContext.agc.gain << ", vblank " << vblank;
+		<< ", gain " << frameContext->agc.gain << ", vblank " << vblank;
 
 	ControlList ctrls(context_.sensorControls);
-	agc::prepareControls(ctrls, context_.camHelper.get(), frameContext.agc);
+	agc::prepareControls(ctrls, context_.camHelper.get(), frameContext->agc);
 
 	setSensorControls.emit(frame, ctrls);
 }
