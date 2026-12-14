@@ -75,6 +75,8 @@ protected:
 private:
 	void updateControls(ControlInfoMap *ipaControls);
 	void setControls(unsigned int frame);
+	void queueRequest(IPAFrameContext &frameContext,
+			  const ControlList &controls);
 
 	std::map<unsigned int, MappedFrameBuffer> mappedBuffers_;
 
@@ -85,6 +87,10 @@ private:
 IPARppX1::IPARppX1()
 	: context_(kMaxFrameContexts)
 {
+	context_.frameContexts.setInitCallback(
+		[this](IPAFrameContext &fc, const ControlList &c) {
+			this->queueRequest(fc, c);
+		});
 }
 
 std::string IPARppX1::logPrefix() const
@@ -203,17 +209,21 @@ void IPARppX1::unmapBuffers(const std::vector<unsigned int> &ids)
 
 void IPARppX1::queueRequest(const uint32_t frame, const ControlList &controls)
 {
-	IPAFrameContext &frameContext = context_.frameContexts.alloc(frame);
+	context_.frameContexts.getOrInitContext(frame, controls);
+}
 
+void IPARppX1::queueRequest(IPAFrameContext &frameContext,
+			    const ControlList &controls)
+{
 	for (const auto &a : algorithms()) {
 		Algorithm *algo = static_cast<Algorithm *>(a.get());
-		algo->queueRequest(context_, frame, frameContext, controls);
+		algo->queueRequest(context_, frameContext.frame(), frameContext, controls);
 	}
 }
 
 void IPARppX1::computeParams(const uint32_t frame, const uint32_t bufferId)
 {
-	IPAFrameContext &frameContext = context_.frameContexts.get(frame);
+	IPAFrameContext &frameContext = context_.frameContexts.getOrInitContext(frame);
 
 	RppX1Params params(mappedBuffers_.at(bufferId).planes()[0]);
 
@@ -230,7 +240,7 @@ void IPARppX1::processStats(const uint32_t frame, const uint32_t bufferId,
 	if (!stats)
 		return;
 
-	IPAFrameContext &frameContext = context_.frameContexts.get(frame);
+	IPAFrameContext &frameContext = context_.frameContexts.getOrInitContext(frame);
 	ControlList metadata(controls::controls);
 
 	std::tie(frameContext.sensor.exposure, frameContext.sensor.gain) =
@@ -256,7 +266,7 @@ void IPARppX1::updateControls(ControlInfoMap *ipaControls)
 
 void IPARppX1::setControls(unsigned int frame)
 {
-	IPAFrameContext &frameContext = context_.frameContexts.get(frame);
+	IPAFrameContext &frameContext = context_.frameContexts.getOrInitContext(frame);
 
 	uint32_t exposure = frameContext.agc.exposure;
 	uint32_t vblank = frameContext.agc.vblank;
