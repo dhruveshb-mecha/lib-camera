@@ -125,7 +125,7 @@ struct GstLibcameraSrcState {
 	std::queue<std::unique_ptr<RequestWrap>> queuedRequests_;
 	std::queue<std::unique_ptr<RequestWrap>> completedRequests_;
 
-	ControlList initControls_;
+	ControlList initControls_{ controls::controls };
 	guint group_id_;
 	GstCameraControls controls_;
 
