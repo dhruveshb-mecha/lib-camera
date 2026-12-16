@@ -186,9 +186,6 @@ int GstLibcameraSrcState::queueRequest()
 	if (!request)
 		return -ENOMEM;
 
-	/* Apply controls */
-	controls_.applyControls(request);
-
 	std::unique_ptr<RequestWrap> wrap =
 		std::make_unique<RequestWrap>(std::move(request));
 
@@ -209,6 +206,9 @@ int GstLibcameraSrcState::queueRequest()
 
 		wrap->attachBuffer(srcpad, buffer);
 	}
+
+	/* Apply controls */
+	controls_.applyControls(wrap->request_);
 
 	GST_TRACE_OBJECT(src_, "Requesting buffers");
 
